@@ -9,5 +9,14 @@ runs:
         set_as_trusted_user: false
     - name: Report available updates
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        nix eval --impure --raw --refresh --file "$GITHUB_ACTION_PATH/default.nix" >> "$GITHUB_STEP_SUMMARY"
+        # Nix fetchurl uses curl's host-specific credentials, unlike flake inputs.
+        umask 077
+        netrc=$(mktemp "$RUNNER_TEMP/preview-netrc.XXXXXXXX")
+        trap 'rm -f -- "$netrc"' EXIT
+        printf 'machine api.github.com login x-access-token password %s\n' "${GH_TOKEN:?}" > "$netrc"
+        unset GH_TOKEN
+        nix eval --option netrc-file "$netrc" --impure --raw --refresh \
+          --file "$GITHUB_ACTION_PATH/default.nix" >> "$GITHUB_STEP_SUMMARY"
