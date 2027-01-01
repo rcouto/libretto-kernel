@@ -1,0 +1,40 @@
+name: Publish tested Libretto paths
+description: Upload selected outputs and check their signatures in a fresh store.
+inputs:
+  name:
+    description: Cache name verified by the setup action
+    required: true
+  public-key:
+    description: Expected public signing key
+    required: true
+  auth-token:
+    description: Write token for this cache only
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Select tested store paths and the locked Cachix client
+      id: targets
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/targets.sh"
+    - name: Push only the selected outputs and their dependencies
+      shell: bash
+      env:
+        CACHE: ${{ inputs.name }}
+        CLIENT: ${{ steps.targets.outputs.client }}
+        PATHS: ${{ steps.targets.outputs.paths }}
+        CACHIX_AUTH_TOKEN: ${{ inputs.auth-token }}
+      run: |
+        set -euo pipefail
+        read -r -a roots <<< "$PATHS"
+        "$CLIENT/bin/cachix" push "$CACHE" "${roots[@]}"
+    - name: Retrieve and verify the outputs with builds disabled
+      shell: bash
+      env:
+        CACHE: ${{ inputs.name }}
+        PUBLIC_KEY: ${{ inputs.public-key }}
+        PATHS: ${{ steps.targets.outputs.paths }}
+      run: |
+        set -euo pipefail
+        read -r -a roots <<< "$PATHS"
+        bash "$GITHUB_ACTION_PATH/verify.sh" "https://$CACHE.cachix.org" "$PUBLIC_KEY" "${roots[@]}"

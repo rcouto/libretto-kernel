@@ -1,0 +1,33 @@
+name: Configure the Libretto cache
+description: Verify public cache ownership and install Nix with the reviewed key.
+inputs:
+  public-key:
+    description: Public signing key from the Cachix dashboard
+    required: true
+  token-configured:
+    description: Whether the publishing environment has a write token
+    required: true
+outputs:
+  name:
+    description: Verified Cachix cache name
+    value: ${{ steps.cache.outputs.name }}
+runs:
+  using: composite
+  steps:
+    - name: Check the publishing context and public key before building
+      id: cache
+      shell: bash
+      env:
+        CACHE_KEY: ${{ inputs.public-key }}
+        TOKEN_CONFIGURED: ${{ inputs.token-configured }}
+      run: bash "$GITHUB_ACTION_PATH/check.sh"
+    - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      with:
+        enable_kvm: false
+        set_as_trusted_user: false
+        extra_nix_config: |
+          system-features = big-parallel
+          max-jobs = 1
+          cores = 4
+          extra-substituters = https://${{ steps.cache.outputs.name }}.cachix.org
+          extra-trusted-public-keys = ${{ steps.cache.outputs.key }}

@@ -1,11 +1,16 @@
 name: Libretto kernel
-run-name: ${{ inputs.kernel_trial && 'Build and boot the Pentium MMX kernel' || 'Preview dependencies' }}
+run-name: ${{ inputs.publish && 'Build, test and publish to Cachix' || inputs.kernel_trial && 'Build and boot the Pentium MMX kernel' || 'Preview dependencies' }}
 
 on:
   workflow_dispatch:
     inputs:
       kernel_trial:
         description: Build the kernel and boot it in QEMU instead of previewing updates
+        type: boolean
+        default: false
+
+      publish:
+        description: Build, test and publish to Cachix on main (includes the build above)
         type: boolean
         default: false
 
@@ -18,23 +23,22 @@ concurrency:
 
 jobs:
   preview:
-    if: ${{ !inputs.kernel_trial }}
+    if: ${{ !inputs.kernel_trial && !inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./preview
 
   trial:
-    if: inputs.kernel_trial
+    if: ${{ inputs.kernel_trial && !inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           enable_kvm: false
@@ -43,7 +47,8 @@ jobs:
             system-features = big-parallel
             max-jobs = 1
             cores = 4
-      - name: Compile once and test 64 MiB and 32 MiB
+      - &build
+        name: Compile once and test 64 MiB and 32 MiB
         shell: bash
         run: |
           set -euo pipefail
@@ -54,6 +59,27 @@ jobs:
           report=$(nix build --no-write-lock-file --no-link --print-build-logs \
             --print-out-paths .#checks.x86_64-linux.boot)
           cat "$report" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Record disk use
+      - &disk
+        name: Record disk use
         if: always()
         run: df -h /nix/store
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'rcouto/libretto-kernel'
+    environment: cachix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - uses: ./cache/setup
+        id: cache
+        with:
+          public-key: ${{ vars.CACHIX_PUBLIC_KEY }}
+          token-configured: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
+      - *build
+      - uses: ./cache/publish
+        with:
+          name: ${{ steps.cache.outputs.name }}
+          public-key: ${{ vars.CACHIX_PUBLIC_KEY }}
+          auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - *disk

@@ -41,7 +41,15 @@ pkgs.runCommand "libretto-boot"
       pkgs.qemu_kvm
       pkgs.binutils
     ];
-    passthru = { inherit init ramdisk; };
+    passthru = {
+      inherit init ramdisk;
+      exportRoots = {
+        image = kernel.outPath;
+        modules = kernel.modules.outPath;
+        config = kernel.configfile.outPath;
+        boot = ramdisk.outPath;
+      };
+    };
   }
   ''
     bash ${./boot.sh} ${kernel} ${kernel.dev} ${kernel.modules} ${release} ${ramdisk}/initrd "$out"
