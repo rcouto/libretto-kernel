@@ -31,9 +31,21 @@ int main(void)
         return 1;
     }
 
-    if (mkdir("/sys", 0755) || mount("sysfs", "/sys", "sysfs", 0, NULL) ||
-        show_file("/sys/class/drm/card0/dev") || show_file("/proc/fb")) {
-        perror("checking the VESA display");
+    /* Some initramfs layouts already provide the mount point. */
+    if (mkdir("/sys", 0755) && errno != EEXIST) {
+        perror("creating /sys");
+        return 1;
+    }
+    if (mount("sysfs", "/sys", "sysfs", 0, NULL)) {
+        perror("mounting sysfs");
+        return 1;
+    }
+    if (show_file("/sys/class/drm/card0/dev")) {
+        perror("reading the DRM card");
+        return 1;
+    }
+    if (show_file("/proc/fb")) {
+        perror("reading the framebuffer list");
         return 1;
     }
     puts("Guest DRM card ready");
