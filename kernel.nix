@@ -53,6 +53,8 @@ buildLinux {
     FUTEX = yes;
     POSIX_TIMERS = yes;
     EPOLL = yes;
+    FILE_LOCKING = yes;
+    INOTIFY_USER = yes;
     SIGNALFD = yes;
     TIMERFD = yes;
     EVENTFD = yes;
@@ -74,6 +76,7 @@ buildLinux {
     ATA_SFF = yes;
     ATA_BMDMA = yes;
     ATA_PIIX = yes;
+    PATA_LEGACY = yes;
     PATA_OLDPIIX = yes;
     EXT4_FS = yes;
 
@@ -89,7 +92,10 @@ buildLinux {
     SERIO_I8042 = yes;
     FB = yes;
     FB_DEVICE = yes;
-    FB_VESA = yes;
+    # Give the compositor and console a single owner of the VBE aperture.
+    DRM = yes;
+    DRM_VESADRM = yes;
+    DRM_FBDEV_EMULATION = yes;
     FRAMEBUFFER_CONSOLE = yes;
     FB_NEOMAGIC = module;
 

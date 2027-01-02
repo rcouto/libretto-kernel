@@ -31,6 +31,28 @@ int main(void)
         return 1;
     }
 
+    if (mkdir("/sys", 0755) || mount("sysfs", "/sys", "sysfs", 0, NULL) ||
+        show_file("/sys/class/drm/card0/dev") || show_file("/proc/fb")) {
+        perror("checking the VESA display");
+        return 1;
+    }
+    puts("Guest DRM card ready");
+
+    /* Wayland uses an exclusive nonblocking lock on the socket lock file. */
+    int lock = open("/wayland-test.lock", O_RDWR | O_CREAT, 0600);
+    if (lock < 0 || syscall(__NR_flock, lock, 2 | 4)) { /* LOCK_EX | LOCK_NB */
+        perror("file locking");
+        return 1;
+    }
+    close(lock);
+    int events = syscall(__NR_inotify_init1, 0);
+    if (events < 0) {
+        perror("file notifications");
+        return 1;
+    }
+    close(events);
+    puts("Guest file locking and notifications ready");
+
     /* Load a real driver from this build without requiring a network card. */
     int fd = open("/dummy.ko", O_RDONLY);
     if (fd < 0 || syscall(__NR_finit_module, fd, "", 0)) {

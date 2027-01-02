@@ -4,7 +4,9 @@ Build one upstream Linux mainline kernel for the Toshiba Libretto 100CT
 (Pentium MMX) with Nix. The build host is x86_64 Linux. The kernel and
 its matching modules target 32-bit x86. The Linux configuration starts
 from `tinyconfig` with Pentium MMX, IDE, ext4, PS/2, NeoMagic and Toshiba
-ToPIC PC Card support. Hardware support still needs testing on a laptop.
+ToPIC PC Card support. Legacy IDE is built in. The VESA DRM driver exposes
+a BIOS-selected linear framebuffer to the console and graphical clients.
+It provides no NeoMagic acceleration. Hardware support still needs testing on a laptop.
 
 ## Build and test
 
@@ -22,12 +24,14 @@ cat "$(nix build --no-link --print-out-paths -L .#checks.x86_64-linux.boot)"
 The check inspects the actual kernel configuration and ELF architecture.
 It then boots the same kernel in QEMU at 64 MiB and 32 MiB with the
 Pentium CPU model and MMX enabled. Each guest reports its Linux version,
-CPU family and memory, then loads the matching dummy network driver and
-reboots. A timeout, panic, missing driver or mismatched version fails the
-check. The test uses a small program built with Linux's nolibc headers,
-no disk, and no network adapter. It does not exercise Finix, the desktop,
-physical PC Cards, or the Libretto BIOS. Memory readings apply to this
-small test only.
+CPU family and memory. It checks for a DRM card and framebuffer with
+standard VGA in VESA mode 0x311, takes a file lock, opens an inotify
+descriptor, then loads the matching dummy network driver and reboots.
+A timeout, panic, missing driver or mismatched version fails the check.
+The test uses a small program built with Linux's nolibc headers,
+no disk, and no network adapter. It does not exercise legacy IDE, Finix,
+the desktop, physical PC Cards, or the Libretto BIOS. Memory readings
+apply to this small test only.
 
 ## Preview updates
 
